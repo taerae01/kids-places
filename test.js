@@ -10,7 +10,7 @@ window[CALLBACK]()})()`
 const srv=http.createServer((q,r)=>{r.writeHead(200,{'content-type':'text/html'});r.end(fs.readFileSync(__dirname+'/index.html'))}).listen(0,async()=>{
 const url=`http://localhost:${srv.address().port}/`,b=await chromium.launch()
 const run=async([name,w,h])=>{
- const c=await b.newContext({viewport:{width:w,height:h},locale:'ko-KR',timezoneId:'Asia/Seoul',geolocation:{latitude:37.55,longitude:127.04},permissions:['geolocation']}),p=await c.newPage(),err=[];p.setDefaultTimeout(8000);p.on('pageerror',e=>err.push(e.message))
+ const c=await b.newContext({viewport:{width:w,height:h},hasTouch:name!='desk',isMobile:name!='desk',locale:'ko-KR',timezoneId:'Asia/Seoul',geolocation:{latitude:37.55,longitude:127.04},permissions:['geolocation']}),p=await c.newPage(),err=[];p.setDefaultTimeout(8000);p.on('pageerror',e=>err.push(e.message))
  await c.route('https://oapi.map.naver.com/**',r=>{const u=new URL(r.request().url());A.equal(u.searchParams.get('submodules'),'geocoder');r.fulfill({contentType:'text/javascript',body:u.searchParams.get('ncpKeyId')=='BAD'?'setTimeout(()=>navermap_authFailure())':FAKE.replace('CALLBACK',JSON.stringify(u.searchParams.get('callback')))})})
  const T=q=>p.textContent(q),n=()=>p.locator('.place').count(),act=(i,t)=>p.locator('.place').nth(i).locator('.actions >> text='+t).click(),save=()=>p.click('#editForm >> text=저장하기'),marks=()=>p.evaluate(()=>fake.marks.size),key=async k=>{await p.click('#settingsOpen');A.equal(await p.inputValue('#siteUrl'),'http://localhost');await p.fill('#apiKey',k);await Promise.all([p.waitForEvent('load'),p.click('#settingsForm >> text=연결하기')])}
  const shot=async x=>{A.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'옆으로 넘침 '+x);if(OUT)await p.screenshot({path:`${OUT}/${name}-${x}.png`,fullPage:x!='form'})}
@@ -32,6 +32,8 @@ const run=async([name,w,h])=>{
  await p.fill('#name','<img src=x onerror=alert(1)>');await p.click('#more > summary');await p.selectOption('#io','실내');await save();A.equal(await n(),2);A.equal(await p.locator('.place img').count(),0);A.equal(await marks(),2);A.equal(await p.isHidden('#spot'),true);await act(0,'수정');A.equal(await p.inputValue('#lat'),'37.549');await p.fill('#name','어린이대공원');await p.selectOption('#category','공원·나들이');await save()
  // 주소를 고치면 위치를 다시 찾는다
  await act(1,'수정');await p.fill('#address','서울 성동구 왕십리로 83');await save();await p.waitForFunction(()=>fake.asked.at(-1)=='서울 성동구 왕십리로 83'&&fake.marks.size==2)
+ // 유형 버튼은 마우스에서는 모두 보이고 손가락에서는 옆으로 밀린다
+ const row=await p.evaluate(()=>{let e=document.getElementById('types'),r=e.getBoundingClientRect(),all=[...e.children].every(b=>b.getBoundingClientRect().right<=r.right);e.scrollLeft=200;let moved=e.scrollLeft;e.scrollLeft=0;return {all,moved}});if(name=='desk')A.equal(row.all,true);else A.equal(row.moved,200)
  // 거르기, 가까운 순
  await p.selectOption('#regionFilter','부산');A.equal(await n(),0);await p.click('#list >> text=필터 초기화');await p.click('#types >> text=공원·나들이');A.equal(await n(),2);await p.click('#types >> text=식당');A.equal(await n(),0);await p.click('#types >> text=전체');A.equal(await T('#shown'),'전체 2곳')
  await p.selectOption('#ioFilter','실내');A.equal(await n(),1);await p.selectOption('#ioFilter','');await p.selectOption('#sort','near');await p.waitForSelector('.place >> text=1.1km');A.match(await T('.place'),/서울숲/)
