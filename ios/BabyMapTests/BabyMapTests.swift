@@ -28,7 +28,7 @@ import XCTest
     }
     private func add() async throws {
         try await js("document.getElementById('addOpen').click();var e=document.getElementById('paste');e.value='[네이버 지도]\\n서울숲\\n서울 성동구 뚝섬로 273\\nhttps://naver.me/abc123';e.oninput();document.getElementById('editForm').requestSubmit();0")
-        try await until("document.querySelector('.place h3')?.textContent=='서울숲'")
+        try await until("[...document.querySelectorAll('.place h3')].some(h=>h.textContent=='서울숲')")
     }
 
     func testOpensAsRegisteredSite() async throws {
@@ -45,15 +45,15 @@ import XCTest
         try await add()
         try await Task.sleep(nanoseconds: 1_000_000_000)
         try await launch()
-        let name = try await js("document.querySelector('.place h3')?.textContent") as? String
-        XCTAssertEqual(name, "서울숲")
+        let kept = try await js("[...document.querySelectorAll('.place h3')].some(h=>h.textContent=='서울숲')") as? Bool
+        XCTAssertEqual(kept, true)
     }
 
     /// 지도를 연결하면 화면이 새로고침된다. 인터넷 주소가 아니라 앱 안의 화면이 다시 떠야 한다.
     func testConnectingMapReopensBundledPage() async throws {
         try await add()
         try await js("window.old=1;document.getElementById('apiKey').value='test-id';document.getElementById('settingsForm').requestSubmit();0")
-        try await until("!window.old&&document.querySelector('.place h3')?.textContent=='서울숲'")
+        try await until("!window.old&&[...document.querySelectorAll('.place h3')].some(h=>h.textContent=='서울숲')")
         let key = try await js("localStorage.getItem('baby-map-naver-key')") as? String
         XCTAssertEqual(key, "test-id")
         try await until("!document.getElementById('mapStatus').textContent.includes('연결 중')")
@@ -62,10 +62,10 @@ import XCTest
 
     func testNaverLinksOpenOutside() async throws {
         try await add()
-        try await js("document.querySelector('.place a').click();0")
+        try await js("[...document.querySelectorAll('.place')].find(c=>c.querySelector('h3').textContent=='서울숲').querySelector('a').click();0")
         for _ in 0..<50 where opened.isEmpty { try await Task.sleep(nanoseconds: 100_000_000) }
         XCTAssertEqual(opened.map(\.absoluteString), ["https://naver.me/abc123"])
-        try await until("document.querySelector('.place h3')?.textContent=='서울숲'")
+        try await until("[...document.querySelectorAll('.place h3')].some(h=>h.textContent=='서울숲')")
     }
 
     func testBackupIsShared() async throws {
