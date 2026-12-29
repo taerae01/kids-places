@@ -6,5 +6,6 @@
 - 저장한 곳은 그 브라우저에만 남는다. 백업 파일로 옮길 수 있다.
 - 지도 연결: 네이버 클라우드의 Maps에서 Application을 등록하고 Dynamic Map, Geocoding, Reverse Geocoding을 켠다. Web 서비스 URL에는 포트와 경로 없이 홈페이지 도메인을 넣는다. 받은 Client ID를 `index.html`의 `CLIENT_ID`에 넣으면 모두에게 지도가 나온다. Client Secret은 쓰지 않는다.
 - 장소 이름 검색은 네이버 지도를 새 창으로 연다. 페이지 안에서 검색하려면 서버가 필요하다.
+- 아이폰 앱: `ios/`
 - 시험: `node test.js` (가짜 네이버 지도, Playwright 필요)
 - 내 컴퓨터에서 보기: `python3 -m http.server 8000`

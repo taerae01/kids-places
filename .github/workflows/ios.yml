@@ -1,0 +1,32 @@
+name: ios
+on:
+  workflow_dispatch:
+  push:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+concurrency: { group: ios, cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    defaults: { run: { shell: bash, working-directory: ios } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: 빌드
+        run: |
+          PHONE=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
+          echo "PHONE=$PHONE" >> $GITHUB_ENV; xcrun simctl boot $PHONE
+          set -o pipefail; xcodebuild build-for-testing -project BabyMap.xcodeproj -scheme BabyMap -destination "id=$PHONE" -derivedDataPath dd 2>&1 | tee build.log | grep -E "error:|\.swift:[0-9]+.*warning|BUILD" || (tail -40 build.log; exit 1)
+      - name: 시험
+        run: |
+          set -o pipefail; xcodebuild test-without-building -project BabyMap.xcodeproj -scheme BabyMap -destination "id=$PHONE" -derivedDataPath dd 2>&1 | tee test.log | grep -E "error:|Test Case.*(passed|failed)|TEST|Executed|지도 상태:" || (tail -60 test.log; exit 1)
+      - name: 화면 찍기
+        if: always()
+        run: |
+          xcrun simctl install $PHONE dd/Build/Products/Debug-iphonesimulator/BabyMap.app; xcrun simctl launch $PHONE com.taerae01.babymap; sleep 8
+          xcrun simctl io $PHONE screenshot a.png; sips -Z 1000 -s format jpeg -s formatOptions 60 a.png --out a.jpg >/dev/null
+          echo IMG-BEGIN; base64 -i a.jpg | fold -w 1000; echo IMG-END
+      - name: 실제 기기용 빌드
+        if: always()
+        run: |
+          set -o pipefail; xcodebuild build -project BabyMap.xcodeproj -scheme BabyMap -configuration Release -destination "generic/platform=iOS" -derivedDataPath dd CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|BUILD"
