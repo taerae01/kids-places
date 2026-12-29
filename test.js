@@ -17,6 +17,8 @@ const run=async([name,w,h])=>{
  // 원래 파일에서 저장한 기록이 그대로 열린다
  await p.goto(url);await p.evaluate(()=>localStorage.setItem('baby-map-v1',JSON.stringify([{id:'x',name:'예전 풀빌라',address:'경기 가평군',category:'온수 풀빌라',region:'경기',link:'',note:'',amenities:['온수풀'],favorite:true,visited:true,lat:null,lng:null}])));await p.reload();A.match(await T('.place'),/예전 풀빌라.*풀빌라·펜션.*온수풀.*다녀옴/s);A.equal(await T('#favorites'),'1');await act(0,'삭제');A.equal(await n(),0)
  await p.click('#toast button');A.equal(await n(),1,'삭제 되돌리기');await act(0,'삭제')
+ // 예전 유형으로 저장한 기록이 새 유형으로 나뉜다
+ A.deepEqual(await p.evaluate(()=>[['a','키즈카페·놀이터'],['국립박물관','체험·박물관'],['도자기','체험·박물관'],['별 카페','식당·카페'],['국밥','식당·카페']].map(([name,category])=>clean({name,category}).category)),['키즈카페','박물관','체험','카페','식당'])
  // 공유 글 붙여 넣기
  await p.click('#addOpen');await p.fill('#paste','[네이버 지도]\n서울숲\n서울 성동구 뚝섬로 273 1층\nhttps://naver.me/abc123');A.deepEqual(await p.evaluate(()=>['name','address','region','link'].map(i=>document.getElementById(i).value)),['서울숲','서울 성동구 뚝섬로 273 1층','서울','https://naver.me/abc123'])
  A.equal(await p.isVisible('#link'),false,'나머지 칸은 접혀 있다');A.match(await T('#found'),/뚝섬로 273/);if(OUT)await shot('add');await p.click('#more > summary');await p.fill('#link','https://example.com');await save();A.match(await T('#editError'),/네이버 지도/);await p.fill('#link','https://naver.me/abc123');await p.selectOption('#category','공원·나들이');await p.selectOption('#io','야외');await p.fill('#note','돗자리 챙기기');await shot('form');await save();A.match(await T('.place'),/서울숲.*야외.*돗자리/s)
@@ -27,14 +29,18 @@ const run=async([name,w,h])=>{
  const f0=await p.evaluate(()=>fake.fits);await act(0,'♡ 찜');A.equal(await p.evaluate(()=>fake.fits),f0)
  // 지도를 눌러 저장. 태그는 글자로만 나온다
  const tap=()=>p.evaluate(()=>fake.map.onclick({coord:new naver.maps.LatLng(37.549,127.081)}));await tap();await p.waitForSelector('#spotText >> text=능동 18');if(OUT)await shot('tap');await p.click('#spotClose');A.equal(await marks(),1);await tap();await p.waitForSelector('#spotText >> text=능동 18');await p.click('#spotSave');A.equal(await p.inputValue('#region'),'서울')
- await p.fill('#name','<img src=x onerror=alert(1)>');await p.click('#more > summary');await p.selectOption('#io','실내');await save();A.equal(await n(),2);A.equal(await p.locator('.place img').count(),0);A.equal(await marks(),2);A.equal(await p.isHidden('#spot'),true);await act(0,'수정');A.equal(await p.inputValue('#lat'),'37.549');await p.fill('#name','어린이대공원');await save()
+ await p.fill('#name','<img src=x onerror=alert(1)>');await p.click('#more > summary');await p.selectOption('#io','실내');await save();A.equal(await n(),2);A.equal(await p.locator('.place img').count(),0);A.equal(await marks(),2);A.equal(await p.isHidden('#spot'),true);await act(0,'수정');A.equal(await p.inputValue('#lat'),'37.549');await p.fill('#name','어린이대공원');await p.selectOption('#category','공원·나들이');await save()
  // 주소를 고치면 위치를 다시 찾는다
  await act(1,'수정');await p.fill('#address','서울 성동구 왕십리로 83');await save();await p.waitForFunction(()=>fake.asked.at(-1)=='서울 성동구 왕십리로 83'&&fake.marks.size==2)
  // 거르기, 가까운 순
- await p.click('#regions >> text=부산');A.equal(await n(),0);await p.click('#list >> text=필터 초기화');await p.click('#types >> text=공원·나들이');A.equal(await n(),2);await p.click('#types >> text=식당·카페');A.equal(await n(),0);await p.click('#types >> text=전체');A.equal(await T('#shown'),'전체 2곳')
+ await p.selectOption('#regionFilter','부산');A.equal(await n(),0);await p.click('#list >> text=필터 초기화');await p.click('#types >> text=공원·나들이');A.equal(await n(),2);await p.click('#types >> text=식당');A.equal(await n(),0);await p.click('#types >> text=전체');A.equal(await T('#shown'),'전체 2곳')
  await p.selectOption('#ioFilter','실내');A.equal(await n(),1);await p.selectOption('#ioFilter','');await p.selectOption('#sort','near');await p.waitForSelector('.place >> text=1.1km');A.match(await T('.place'),/서울숲/)
  // 다녀온 날
  await act(0,'✓ 다녀옴');A.match(await T('.place'),/다녀옴 \d{4}\. \d+\. \d+\./);await act(0,'수정');await p.fill('#day','2026-05-05');await save();A.match(await T('.place'),/다녀옴 2026\. 5\. 5\./);await act(0,'방문 취소');await p.click('#toast button');A.match(await T('.place'),/다녀옴 2026\. 5\. 5\./);await shot('list')
+ // 전체에서는 유형별로 묶이고, 유형을 고르면 지도 핀도 그 유형만 남는다
+ await p.selectOption('#sort','new');await p.click('#addOpen');await p.fill('#name','묶음 카페');A.equal(await p.inputValue('#category'),'카페','이름으로 유형을 맞춘다');await p.click('#more > summary');await p.fill('#address','서울 성동구 성수이로 1');await save();await p.waitForFunction(()=>[...fake.marks].filter(m=>m.icon?.content.includes('pinmark')).length==3)
+ const pins=()=>p.evaluate(()=>[...fake.marks].filter(m=>m.icon?.content.includes('pinmark')).map(m=>m.icon.content.match(/#\w{6}/)[0]).sort());A.deepEqual(await p.locator('.group').allTextContents(),['카페1곳','공원·나들이2곳']);A.deepEqual(await pins(),['#2e8b57','#2e8b57','#8a5a35']);await shot('group')
+ await p.click('#types button[data-v=카페]');A.deepEqual(await pins(),['#8a5a35']);A.equal(await p.locator('.group').count(),0);await act(0,'삭제');await p.click('#types >> text=전체');await p.selectOption('#sort','near')
  // 이름만 적고 저장. 접힌 칸이 틀리면 펼쳐진다
  await p.click('#addOpen');await p.fill('#name','이름만');await save();A.equal(await n(),3);await act(2,'삭제')
  await p.click('#addOpen');await p.fill('#name','틀린 링크');await p.evaluate(()=>document.getElementById('link').value='엉터리');await save();A.equal(await p.isVisible('#link'),true);await p.click('#editor .close')
